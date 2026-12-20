@@ -40,4 +40,12 @@ Customer passwords are managed by Supabase Auth and are never visible to the adm
 
 ## Publish
 
-Deploy the Vite app to a static host such as Cloudflare Pages or Vercel. Add the same `VITE_*` environment variables in the host settings and configure the deployed URL in Supabase Auth settings. Free host subdomains are available; custom domains may cost extra.
+Deploy the Vite app from the `Glovia` project directory with `npm run build`; the output directory is `dist`. Configure the app's `VITE_*` variables in the hosting build environment and configure the deployed URL in Supabase Auth settings. Free host subdomains are available; custom domains may cost extra.
+
+### Cloudflare environment variables
+
+- For **Cloudflare Pages**, open **Workers & Pages → your Pages project → Settings → Variables and Secrets**.
+- For a **Worker connected to Workers Builds**, open **Workers & Pages → your Worker → Settings → Build → Build variables and secrets**. These variables are provided to the build command; runtime Worker variables alone are not substituted into the Vite bundle.
+- Confirm `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_UPI_ID`, and `VITE_WHATSAPP_NUMBER` are configured for the production build. Set preview values too if you use preview deployments.
+- Set `VITE_WHATSAPP_NUMBER` to the shop number with its country code. The app removes spaces and punctuation before building `https://wa.me/<number>`. Do not put the number in source code.
+- Vite embeds `VITE_*` values during `npm run build`, so save the variable and run a new deployment/build after adding or changing it.

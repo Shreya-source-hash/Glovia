@@ -30,6 +30,9 @@ type StoreOrder = {
 const money = (amount: number) => `₹${Number(amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 const upiId = (import.meta.env.VITE_UPI_ID as string | undefined)?.trim() || ''
 const whatsappNumber = (import.meta.env.VITE_WHATSAPP_NUMBER as string | undefined)?.replace(/\D/g, '') || ''
+if (import.meta.env.DEV && !whatsappNumber) {
+  console.warn('[Glovia Jewellers] VITE_WHATSAPP_NUMBER is missing; WhatsApp links are hidden until it is configured.')
+}
 const whatsappHref = (message: string) => whatsappNumber ? `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}` : null
 const defaultCategories: Category[] = [
   { id: 'silk-thread-bangles', name: 'Silk Thread Bangles', slug: 'silk-thread-bangles' },
@@ -38,6 +41,26 @@ const defaultCategories: Category[] = [
   { id: 'resin-jewellery', name: 'Resin Jewellery', slug: 'resin-jewellery' },
   { id: 'customised-jewellery', name: 'Customised Jewellery', slug: 'customised-jewellery' },
 ]
+const legacyCategorySlugs: Record<string, string> = {
+  'pearl-jewellery': 'pearl-ornaments',
+  'custom-jewellery': 'customised-jewellery',
+}
+
+function normalizeCategorySlug(value: string) {
+  const slug = value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+  return legacyCategorySlugs[slug] || slug
+}
+
+function requiredCategoryFor(category: { name: string; slug?: string } | null | undefined) {
+  if (!category) return null
+  return defaultCategories.find(item =>
+    [category.slug, category.name].some(value => value && normalizeCategorySlug(value) === item.slug),
+  ) || null
+}
+
+function customerCategoryName(category: { name: string; slug?: string } | null | undefined, fallback = 'HANDMADE JEWELLERY') {
+  return requiredCategoryFor(category)?.name || fallback
+}
 
 function displayProductName(name: string) {
   if (name !== name.toLowerCase()) return name
@@ -128,7 +151,6 @@ function HomePage() {
   const navigate = useNavigate()
   const location = useLocation()
   const [products, setProducts] = useState<Product[]>([])
-  const [categories, setCategories] = useState<Category[]>([])
   const [wishlistIds, setWishlistIds] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -138,15 +160,10 @@ function HomePage() {
   useEffect(() => {
     let active = true
     if (!supabase) { setLoading(false); return }
-    Promise.all([
-      supabase.from('products').select('*, categories(name, slug)').eq('is_available', true).order('created_at', { ascending: false }),
-      supabase.from('categories').select('*').order('name'),
-    ]).then(([productResult, categoryResult]) => {
+    supabase.from('products').select('*, categories(name, slug)').eq('is_available', true).order('created_at', { ascending: false }).then(productResult => {
       if (!active) return
       if (productResult.error) setError(productResult.error.message)
       else setProducts((productResult.data || []) as Product[])
-      if (categoryResult.error) setError(categoryResult.error.message)
-      else setCategories((categoryResult.data || []) as Category[])
       setLoading(false)
     })
     return () => { active = false }
@@ -163,7 +180,6 @@ function HomePage() {
     return () => { active = false }
   }, [session])
 
-  const categoryOptions = loading ? [] : categories.filter(category => products.some(product => product.category_id === category.id))
   const heroProduct = products.find(product => product.image_path)
 
   const toggleWishlist = async (product: Product) => {
@@ -197,7 +213,12 @@ function HomePage() {
         <div className="mood-heading"><span className="eyebrow">SHOP BY MOOD</span><Link to="/collections/all">View all <span>→</span></Link></div>
         <div className="category-chips" aria-label="Filter products by category">
         <Link to="/collections/all">All pieces</Link>
-        {categoryOptions.map(category => <Link key={category.id} to={`/collections/${category.slug}`}>{category.name}</Link>)}
+        {defaultCategories.map(category => {
+          const hasProducts = products.some(product => requiredCategoryFor(product.categories)?.slug === category.slug)
+          return <Link key={category.id} to={`/collections/${category.slug}`} aria-label={!loading && !error && supabase && !hasProducts ? `${category.name}, coming soon` : category.name}>
+            {category.name}{!loading && !error && supabase && !hasProducts && <small className="category-chip-status">Coming soon</small>}
+          </Link>
+        })}
         </div>
       </div>
     </section>
@@ -237,7 +258,6 @@ function CollectionPage() {
   const location = useLocation()
   const { add } = useCart()
   const [category, setCategory] = useState<Category | null>(null)
-  const [categories, setCategories] = useState<Category[]>([])
   const [products, setProducts] = useState<Product[]>([])
   const [wishlistIds, setWishlistIds] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
@@ -251,30 +271,38 @@ function CollectionPage() {
     setProducts([])
     const load = async () => {
       if (!supabase) { setLoading(false); return }
+      const requestedCategory = slug === 'all'
+        ? null
+        : defaultCategories.find(item => normalizeCategorySlug(slug) === item.slug) || null
+      if (slug !== 'all' && !requestedCategory) {
+        if (active) { setError('This collection is not available.'); setLoading(false) }
+        return
+      }
       const categoryResult = await supabase.from('categories').select('*').order('name')
       if (categoryResult.error) {
         if (active) { setError(categoryResult.error.message); setLoading(false) }
         return
       }
       const availableCategories = (categoryResult.data || []) as Category[]
-      if (active) setCategories(availableCategories)
-
-      let selected: Category | null = null
-      if (slug !== 'all') {
-        selected = availableCategories.find(item => item.slug === slug) || null
-        if (!selected) {
-          if (active) { setError('This collection has not been added yet.'); setLoading(false) }
-          return
+      const matchedCategories = requestedCategory
+        ? availableCategories.filter(item => requiredCategoryFor(item)?.slug === requestedCategory.slug)
+        : []
+      if (requestedCategory && !matchedCategories.length) {
+        if (active) {
+          setCategory(requestedCategory)
+          setProducts([])
+          setLoading(false)
         }
+        return
       }
 
       let request = supabase.from('products').select('*, categories(name, slug)').eq('is_available', true).order('created_at', { ascending: false })
-      if (selected) request = request.eq('category_id', selected.id)
+      if (matchedCategories.length) request = request.in('category_id', matchedCategories.map(item => item.id))
       const productResult = await request
       if (!active) return
       if (productResult.error) setError(productResult.error.message)
       else setProducts((productResult.data || []) as Product[])
-      setCategory(selected)
+      setCategory(requestedCategory)
       setLoading(false)
     }
     void load()
@@ -303,12 +331,11 @@ function CollectionPage() {
     else setWishlistIds(current => saved ? current.filter(id => id !== product.id) : [...current, product.id])
   }
 
-  const displayCategory = category || (!loading ? defaultCategories.find(item => item.slug === slug) || null : null)
-  const categoryOptions = categories.length ? categories : defaultCategories
+  const displayCategory = category || (!loading ? defaultCategories.find(item => normalizeCategorySlug(slug) === item.slug) || null : null)
   return <main className="content-width page-space collection-page">
     <Link className="back-to-shop" to="/">← Back to Glovia Jewellers</Link>
     <div className="page-heading"><span className="eyebrow">{loading ? 'GLOVIA JEWELLERS' : displayCategory ? 'GLOVIA JEWELLERS COLLECTION' : 'SHOP ALL JEWELLERY'}</span><h1>{loading && slug !== 'all' ? 'Loading collection…' : displayCategory?.name || (slug === 'all' ? 'All pieces' : 'Collection')}</h1><p>{displayCategory && !loading ? `Explore our ${displayCategory.name.toLowerCase()} pieces, selected with care.` : slug === 'all' ? 'Every little treasure, together in one place.' : ''}</p></div>
-    {!loading && <div className="collection-page-nav"><Link to="/collections/all">All pieces</Link>{categoryOptions.map(item => <Link key={item.id} to={`/collections/${item.slug}`}>{item.name}</Link>)}</div>}
+    {!loading && <div className="collection-page-nav"><Link to="/collections/all">All pieces</Link>{defaultCategories.map(item => <Link key={item.id} to={`/collections/${item.slug}`}>{item.name}</Link>)}</div>}
     {error && <div className="catalog-alert"><strong>{error.includes('permission denied') ? 'The collection is not connected yet.' : error}</strong>{error.includes('permission denied') && <details><summary>Connection details</summary><span>{error}</span></details>}</div>}
     {loading ? <p className="soft-copy">Finding your pieces…</p> : products.length
       ? <div className="jewel-grid">{products.map((product, index) => <JewelCard key={product.id} product={product} index={index} isWishlisted={wishlistIds.includes(product.id)} onWishlist={() => void toggleWishlist(product)} onAdd={() => add(product)} />)}</div>
@@ -324,7 +351,7 @@ function JewelCard({ product, index, isWishlisted, onWishlist, onAdd }: { produc
       <button className={isWishlisted ? 'heart-button saved' : 'heart-button'} onClick={onWishlist} aria-label={isWishlisted ? 'Remove from wishlist' : 'Add to wishlist'}>{isWishlisted ? '♥' : '♡'}</button>
       <Link className="quick-view" to={`/products/${product.id}`}>View details ↗</Link>
     </div>
-    <div className="jewel-meta"><span>{product.categories?.name || 'HANDMADE JEWELLERY'}</span><Link to={`/products/${product.id}`}><h3>{displayProductName(product.name)}</h3></Link><div><strong>{money(Number(product.price))}</strong><button onClick={onAdd}>Add to bag +</button></div></div>
+    <div className="jewel-meta"><span>{customerCategoryName(product.categories)}</span><Link to={`/products/${product.id}`}><h3>{displayProductName(product.name)}</h3></Link><div><strong>{money(Number(product.price))}</strong><button onClick={onAdd}>Add to bag +</button></div></div>
   </article>
 }
 
@@ -385,7 +412,7 @@ function ProductDetails() {
     <Link className="back-to-shop" to="/">← Back to collection</Link>
     <div className="detail-columns">
       <div className="detail-image">{product.image_path ? <img src={productImage(product.image_path)} alt={displayProductName(product.name)} /> : <div className="jewel-placeholder">✧</div>}</div>
-      <div className="detail-description"><span className="eyebrow">{product.categories?.name || 'GLOVIA ORIGINAL'}</span><h1>{displayProductName(product.name)}</h1><strong className="detail-amount">{money(Number(product.price))}</strong><p>{product.description || 'A handmade piece to bring a little glow to your day.'}</p>{wishError && <p className="inline-error">{wishError}</p>}<div className="detail-actions"><button className="pill-button dark-button" onClick={() => add(product)}>Add to bag <span>＋</span></button><button className="pill-button light-button" onClick={() => void save()}>{saved ? '♥ Saved to wishlist' : '♡ Add to wishlist'}</button>{productWhatsAppUrl && <a className="pill-button light-button" href={productWhatsAppUrl} target="_blank" rel="noopener noreferrer">Ask on WhatsApp</a>}</div><p className="made-note">✦ Handmade with care · UPI payment at checkout</p></div>
+      <div className="detail-description"><span className="eyebrow">{customerCategoryName(product.categories, 'GLOVIA ORIGINAL')}</span><h1>{displayProductName(product.name)}</h1><strong className="detail-amount">{money(Number(product.price))}</strong><p>{product.description || 'A handmade piece to bring a little glow to your day.'}</p>{wishError && <p className="inline-error">{wishError}</p>}<div className="detail-actions"><button className="pill-button dark-button" onClick={() => add(product)}>Add to bag <span>＋</span></button><button className="pill-button light-button" onClick={() => void save()}>{saved ? '♥ Saved to wishlist' : '♡ Add to wishlist'}</button>{productWhatsAppUrl && <a className="pill-button light-button" href={productWhatsAppUrl} target="_blank" rel="noopener noreferrer">Ask on WhatsApp</a>}</div><p className="made-note">✦ Handmade with care · UPI payment at checkout</p></div>
     </div>
   </main>
 }
