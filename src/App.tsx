@@ -119,14 +119,22 @@ function ProductDetails() {
 }
 
 function AuthPage({ mode }: { mode: 'login' | 'register' }) {
-  return <main className="auth-page"><div className="auth-card"><span className="eyebrow">WELCOME TO GLOVIA</span><h1>{mode === 'login' ? 'Welcome back' : 'Join our little community'}</h1><p>{mode === 'login' ? 'Sign in to your account.' : 'Create an account to stay connected.'}</p><AuthForm mode={mode} /><Link className="auth-switch" to={mode === 'login' ? '/register' : '/login'}>{mode === 'login' ? 'New here? Create an account' : 'Already registered? Sign in'}</Link></div></main>
+  return <main className="auth-page"><div className="auth-card"><span className="eyebrow">WELCOME TO GLOVIA</span><h1>{mode === 'login' ? 'Welcome back' : 'Join our little community'}</h1><p>{mode === 'login' ? 'Sign in with your mobile number and password.' : 'Create an account with your name, mobile number and password.'}</p><AuthForm mode={mode} /><Link className="auth-switch" to={mode === 'login' ? '/register' : '/login'}>{mode === 'login' ? 'New here? Create an account' : 'Already registered? Sign in'}</Link></div></main>
+}
+
+function authErrorMessage(message: string) {
+  return /email rate limit|rate limit exceeded|too many requests/i.test(message)
+    ? 'Too many attempts. Please wait a few minutes and try again.'
+    : message
 }
 
 function AuthForm({ mode, adminOnly = false }: { mode: 'login' | 'register'; adminOnly?: boolean }) {
   const navigate = useNavigate()
+  const [authMethod, setAuthMethod] = useState<'phone' | 'email'>('phone')
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [phone, setPhone] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -134,26 +142,55 @@ function AuthForm({ mode, adminOnly = false }: { mode: 'login' | 'register'; adm
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     if (!supabase) { setError('Supabase is not configured. Add the project URL and publishable key to .env.'); return }
+    const normalizedPhone = phone.replace(/[\s()-]/g, '')
+    if (!adminOnly && authMethod === 'phone' && !/^\+[1-9]\d{7,14}$/.test(normalizedPhone)) {
+      setError('Enter your mobile number with country code, such as +919876543210.')
+      return
+    }
     setBusy(true); setError(''); setMessage('')
-    if (mode === 'register') {
-      const { data, error: signUpError } = await supabase.auth.signUp({ email, password, options: { data: { full_name: name } } })
-      if (signUpError) setError(signUpError.message)
-      else if (!data.session) setMessage('Account created. Check your email to confirm your account, then sign in.')
-      else setMessage('Account created. You can now sign in.')
+    if (adminOnly || authMethod === 'email') {
+      if (mode === 'register') {
+        const { data, error: signUpError } = await supabase.auth.signUp({ email, password, options: { data: { full_name: name } } })
+        if (signUpError) setError(authErrorMessage(signUpError.message))
+        else if (!data.session) setMessage('Account created. Check your email to confirm your account, then sign in.')
+        else setMessage('Account created. You can now sign in.')
+      } else {
+        const { error: signInError } = await supabase.auth.signInWithPassword({ email, password })
+        if (signInError) setError(authErrorMessage(signInError.message))
+        else navigate(adminOnly ? '/admin' : '/')
+      }
     } else {
-      const { error: signInError } = await supabase.auth.signInWithPassword({ email, password })
-      if (signInError) setError(signInError.message)
-      else navigate(adminOnly ? '/admin' : '/')
+      if (mode === 'register') {
+        const { data, error: signUpError } = await supabase.auth.signUp({
+          phone: normalizedPhone,
+          password,
+          options: { data: { full_name: name.trim() } },
+        })
+        if (signUpError) setError(signUpError.message)
+        else if (!data.session) setMessage('Account created. Phone confirmation is enabled in Supabase; SMS delivery must be configured.')
+        else setMessage('Account created. You are now signed in.')
+      } else {
+        const { error: signInError } = await supabase.auth.signInWithPassword({ phone: normalizedPhone, password })
+        if (signInError) setError(signInError.message)
+        else navigate('/')
+      }
     }
     setBusy(false)
   }
 
   return <form className="stack-form" onSubmit={submit}>
-    {mode === 'register' && <label>Full name<input value={name} onChange={event => setName(event.target.value)} autoComplete="name" required /></label>}
-    <label>Email<input type="email" value={email} onChange={event => setEmail(event.target.value)} autoComplete="email" required /></label>
-    <label>Password<input type="password" value={password} onChange={event => setPassword(event.target.value)} minLength={6} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} required /></label>
+    {(adminOnly || authMethod === 'email') ? <>
+      {mode === 'register' && <label>Full name<input value={name} onChange={event => setName(event.target.value)} autoComplete="name" required /></label>}
+      <label>Email<input type="email" value={email} onChange={event => setEmail(event.target.value)} autoComplete="email" required /></label>
+      <label>Password<input type="password" value={password} onChange={event => setPassword(event.target.value)} minLength={6} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} required /></label>
+    </> : <>
+      {mode === 'register' && <label>Full name<input value={name} onChange={event => setName(event.target.value)} autoComplete="name" required /></label>}
+      <label>Mobile number<input type="tel" value={phone} onChange={event => setPhone(event.target.value)} autoComplete="tel" placeholder="+919876543210" required /></label>
+      <label>Password<input type="password" value={password} onChange={event => setPassword(event.target.value)} minLength={6} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} required /></label>
+    </>}
     {error && <p className="error-message">{error}</p>}{message && <p className="success-message">{message}</p>}
     <button className="button button-dark full-button" disabled={busy}>{busy ? 'Please wait…' : mode === 'login' ? (adminOnly ? 'Sign in to admin' : 'Sign in') : 'Create account'} <span>→</span></button>
+    {!adminOnly && <button className="auth-switch" type="button" onClick={() => { setAuthMethod(authMethod === 'phone' ? 'email' : 'phone'); setError(''); setMessage('') }}>{authMethod === 'phone' ? 'Use email and password instead' : 'Use mobile number instead'}</button>}
   </form>
 }
 
