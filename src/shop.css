@@ -16,6 +16,39 @@
   --serif: 'Playfair Display', Georgia, serif;
 }
 
+.contact-section {
+  margin-bottom: 54px;
+  padding: 34px;
+  border: 1px solid #eae0d7;
+  border-radius: 28px;
+  background: #fffdfa;
+  text-align: center;
+}
+
+.contact-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.contact-links a {
+  min-width: 105px;
+  padding: 10px 15px;
+  border: 1px solid #e5d7ca;
+  border-radius: 24px;
+  color: #6f574c;
+  background: #faf7f2;
+  font-size: 11px;
+}
+
+.contact-links a:hover {
+  border-color: #cf735a;
+  color: white;
+  background: #cf735a;
+}
+
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 body { min-width: 320px; min-height: 100vh; margin: 0; }
@@ -557,7 +590,8 @@ a { color: inherit; text-decoration: none; }
 
 .reference-hero-visual {
   position: relative;
-  min-height: 490px;
+  min-height: 0;
+  aspect-ratio: 1.15;
   overflow: hidden;
   border-radius: 28px;
   background: linear-gradient(140deg, #d9e2df 0%, #e8dfd7 45%, #eac5ae 100%);
@@ -574,7 +608,7 @@ a { color: inherit; text-decoration: none; }
 
 .reference-hero-image img {
   object-fit: cover;
-  object-position: center 38%;
+  object-position: center top;
 }
 
 .hero-caption {
@@ -704,6 +738,28 @@ a { color: inherit; text-decoration: none; }
   gap: 18px;
   padding-top: 5px;
   padding-bottom: 36px;
+}
+
+.story-intro {
+  grid-column: 1 / -1;
+  max-width: 700px;
+  margin-bottom: 4px;
+}
+
+.story-intro h2,
+.contact-section h2 {
+  margin: 8px 0;
+  color: #302825;
+  font: 34px/1.2 var(--serif);
+  font-weight: 400;
+}
+
+.story-intro p,
+.contact-section > p {
+  margin: 0;
+  color: #766d67;
+  font-size: 12px;
+  line-height: 1.75;
 }
 
 .story-card {
@@ -935,7 +991,9 @@ a { color: inherit; text-decoration: none; }
   }
 
   .reference-hero-visual {
-    min-height: min(112vw, 440px);
+    height: min(112vw, 440px);
+    min-height: 0;
+    aspect-ratio: 4 / 5;
     border-radius: 25px;
   }
 
@@ -1014,6 +1072,11 @@ a { color: inherit; text-decoration: none; }
     padding-bottom: 27px;
   }
 
+  .story-intro h2,
+  .contact-section h2 {
+    font-size: 28px;
+  }
+
   .story-card {
     min-height: 153px;
     padding: 23px;
@@ -1033,6 +1096,23 @@ a { color: inherit; text-decoration: none; }
     margin-bottom: 42px;
     padding: 26px 23px;
     border-radius: 25px;
+  }
+
+  .contact-section {
+    margin-bottom: 38px;
+    padding: 25px 20px;
+    border-radius: 24px;
+  }
+
+  .signin-notice {
+    margin: 0;
+    padding: 11px 13px;
+    border: 1px solid #e8d2c0;
+    border-radius: 12px;
+    color: #765650;
+    background: #fff5ec;
+    font-size: 11px;
+    line-height: 1.6;
   }
 
   .custom-order h2 {

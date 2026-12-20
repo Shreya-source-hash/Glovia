@@ -1,10 +1,10 @@
-# Glowvibe Jewellers
+# Glovia Jewellers
 
 A jewellery storefront with customer login, wishlist, order history, UPI checkout, and a private admin studio. Built with React, Vite, TypeScript, and Supabase.
 
 ## Run locally
 
-1. In `.env`, set `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (the Supabase publishable key), and `VITE_UPI_ID` (your public UPI ID, for example `shopname@bank`). Never use a Supabase secret/service-role key in the browser app.
+1. In `.env`, set `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (the Supabase publishable key), `VITE_UPI_ID`, and `VITE_WHATSAPP_NUMBER` (the shop number with country code, digits only). Never use a Supabase secret/service-role key in the browser app.
 2. Install dependencies and start the app:
 
    ```powershell
@@ -18,7 +18,7 @@ A jewellery storefront with customer login, wishlist, order history, UPI checkou
 
 For a **new Supabase project**, run the SQL migrations in `supabase/migrations/` in filename order. This creates customer profiles, categories, products, image storage, private inventory, wishlists, and orders.
 
-If the base tables already exist in your project, **do not rerun the first two migrations**. The Glowvibe storefront adds wishlists and customer orders; run only `20261218100000_wishlist_orders.sql` once in Supabase SQL Editor to add those features.
+If the base tables already exist in your project, **do not rerun the first two migrations**. The Glovia storefront adds wishlists and customer orders; run only `20261218100000_wishlist_orders.sql` once in Supabase SQL Editor to add those features.
 
 Register an account at `/register`. To give your owner account admin access, run this in Supabase SQL Editor (replace the email):
 

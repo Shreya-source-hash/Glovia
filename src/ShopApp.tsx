@@ -29,12 +29,20 @@ type StoreOrder = {
 
 const money = (amount: number) => `₹${Number(amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 const upiId = (import.meta.env.VITE_UPI_ID as string | undefined)?.trim() || ''
+const whatsappNumber = (import.meta.env.VITE_WHATSAPP_NUMBER as string | undefined)?.replace(/\D/g, '') || ''
+const whatsappHref = (message: string) => whatsappNumber ? `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}` : null
 const defaultCategories: Category[] = [
-  { id: 'pearl-jewellery', name: 'Pearl Jewellery', slug: 'pearl-jewellery' },
-  { id: 'kundan-jewellery', name: 'Kundan Jewellery', slug: 'kundan-jewellery' },
+  { id: 'silk-thread-bangles', name: 'Silk Thread Bangles', slug: 'silk-thread-bangles' },
+  { id: 'pearl-ornaments', name: 'Pearl Ornaments', slug: 'pearl-ornaments' },
+  { id: 'cloth-jewellery', name: 'Cloth Jewellery', slug: 'cloth-jewellery' },
   { id: 'resin-jewellery', name: 'Resin Jewellery', slug: 'resin-jewellery' },
-  { id: 'everyday-jewellery', name: 'Everyday Jewellery', slug: 'everyday-jewellery' },
+  { id: 'customised-jewellery', name: 'Customised Jewellery', slug: 'customised-jewellery' },
 ]
+
+function displayProductName(name: string) {
+  if (name !== name.toLowerCase()) return name
+  return name.replace(/(^|\s)[a-z]/g, value => value.toLocaleUpperCase())
+}
 
 function productImage(path: string | null) {
   if (!path || !supabase) return ''
@@ -44,10 +52,10 @@ function productImage(path: string | null) {
 function paymentLink(order: StoreOrder) {
   const params = new URLSearchParams({
     pa: upiId,
-    pn: 'Glowvibe Jewellers',
+    pn: 'Glovia Jewellers',
     am: Number(order.total).toFixed(2),
     cu: 'INR',
-    tn: `Glowvibe order ${order.id.slice(0, 8)}`,
+    tn: `Glovia order ${order.id.slice(0, 8)}`,
   })
   return `upi://pay?${params.toString()}`
 }
@@ -71,7 +79,7 @@ function Header() {
 
   return <>
     <header className="reference-header">
-      <Link className="reference-brand" to="/">Glowvibe</Link>
+      <Link className="reference-brand" to="/">Glovia</Link>
       <nav className={menuOpen ? 'reference-nav is-open' : 'reference-nav'}>
         <Link to="/" onClick={() => setMenuOpen(false)}>Home</Link>
         <a href="/#collection" onClick={() => setMenuOpen(false)}>Collections</a>
@@ -81,7 +89,7 @@ function Header() {
         {session && <button className="nav-sign-out" onClick={() => { setMenuOpen(false); void signOut() }}>Sign out</button>}
       </nav>
       <div className="reference-actions">
-        <Link className="header-icon" to={session ? '/wishlist' : '/login'} aria-label="Wishlist"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.8c0 5.3-8.8 10-8.8 10s-8.8-4.7-8.8-10A4.6 4.6 0 0 1 12 6.2a4.6 4.6 0 0 1 8.8 2.6Z" /></svg></Link>
+        <Link className="header-icon" to="/wishlist" aria-label="Wishlist"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.8c0 5.3-8.8 10-8.8 10s-8.8-4.7-8.8-10A4.6 4.6 0 0 1 12 6.2a4.6 4.6 0 0 1 8.8 2.6Z" /></svg></Link>
         <Link className="header-icon bag-icon" to="/cart" aria-label={`Shopping bag, ${itemCount} items`}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 13H6L5 8Z" /><path d="M9 8V6a3 3 0 0 1 6 0v2" /></svg><span>{itemCount}</span></Link>
         <Link className="header-icon account-icon" to={session ? '/orders' : '/login'} aria-label={session ? 'My account and orders' : 'Login'}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.3" /><path d="M5.5 20a6.5 6.5 0 0 1 13 0" /></svg></Link>
         <button className="header-icon menu-toggle" onClick={() => setMenuOpen(value => !value)} aria-label="Toggle navigation" aria-expanded={menuOpen}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg></button>
@@ -97,32 +105,35 @@ function ShopLayout() {
     <Route path="products/:id" element={<ProductDetails />} />
     <Route path="login" element={<AuthPage mode="login" />} />
     <Route path="register" element={<AuthPage mode="register" />} />
-    <Route path="wishlist" element={<RequireSession><WishlistPage /></RequireSession>} />
+    <Route path="wishlist" element={<RequireSession message="Please sign in to use your wishlist."><WishlistPage /></RequireSession>} />
     <Route path="cart" element={<CartPage />} />
-    <Route path="checkout" element={<RequireSession><CheckoutPage /></RequireSession>} />
-    <Route path="orders" element={<RequireSession><OrdersPage /></RequireSession>} />
-    <Route path="*" element={<main className="content-width page-space"><h1>This page is not in the collection.</h1><Link to="/">Return to Glowvibe</Link></main>} />
+    <Route path="checkout" element={<RequireSession message="Please sign in to continue checkout."><CheckoutPage /></RequireSession>} />
+    <Route path="orders" element={<RequireSession message="Please sign in to view your orders."><OrdersPage /></RequireSession>} />
+    <Route path="*" element={<main className="content-width page-space"><h1>This page is not in the collection.</h1><Link to="/">Return to Glovia Jewellers</Link></main>} />
   </Routes><Footer /></>
 }
 
 function Footer() {
-  return <footer className="reference-footer" id="contact">
-    <div className="footer-about"><Link className="reference-brand" to="/">Glowvibe Jewellers</Link><p>Handmade elegance, crafted with love in small batches for celebrations, gifting, and everyday keepsakes.</p></div>
-    <div className="footer-links"><span className="eyebrow">EXPLORE</span><Link to="/collections/all">Collections</Link><a href="/#our-story">Our story</a><a href="#contact">Get in touch</a></div>
-    <div className="footer-links footer-personal"><span className="eyebrow">MADE FOR YOU</span><p>Every order is arranged personally over WhatsApp so we can wrap your piece with care.</p><a href="https://wa.me/?text=Hi%20Glowvibe%2C%20I%27d%20like%20to%20ask%20about%20a%20custom%20jewellery%20order." target="_blank" rel="noreferrer">Chat with Glowvibe →</a></div>
-    <div className="footer-copyright">© {new Date().getFullYear()} Glowvibe Jewellers</div>
+  const whatsappUrl = whatsappHref('Hi Glovia Jewellers, I would like to ask about a custom jewellery order.')
+  return <footer className="reference-footer">
+    <div className="footer-about"><Link className="reference-brand" to="/">Glovia Jewellers</Link><p>Handmade jewellery with thoughtful detail and a personal touch.</p></div>
+    <div className="footer-links"><span className="eyebrow">EXPLORE</span><Link to="/collections/all">Collections</Link><a href="/#our-story">Our story</a><a href="/#contact">Get in touch</a></div>
+    <div className="footer-links footer-personal"><span className="eyebrow">CONNECT</span><p>Questions or custom ideas? Find Glovia Jewellers online.</p>{whatsappUrl && <a href={whatsappUrl} target="_blank" rel="noopener noreferrer">WhatsApp Glovia Jewellers →</a>}<a href="https://www.instagram.com/glovia_jewellers/" target="_blank" rel="noopener noreferrer">Instagram</a><a href="https://www.youtube.com/@Glovia_jewellers" target="_blank" rel="noopener noreferrer">YouTube</a></div>
+    <div className="footer-copyright">© {new Date().getFullYear()} Glovia Jewellers</div>
   </footer>
 }
 
 function HomePage() {
   const { session } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
   const [products, setProducts] = useState<Product[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [wishlistIds, setWishlistIds] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const { add } = useCart()
+  const customOrderUrl = whatsappHref('Hi Glovia Jewellers, I would like to start a custom jewellery order.')
 
   useEffect(() => {
     let active = true
@@ -152,11 +163,11 @@ function HomePage() {
     return () => { active = false }
   }, [session])
 
-  const categoryOptions = categories.length ? categories : defaultCategories
+  const categoryOptions = loading ? [] : categories.filter(category => products.some(product => product.category_id === category.id))
   const heroProduct = products.find(product => product.image_path)
 
   const toggleWishlist = async (product: Product) => {
-    if (!session) { navigate('/login'); return }
+    if (!session) { navigate('/login', { state: { from: location, message: 'Please sign in to use your wishlist.' } }); return }
     if (!supabase) return
     const saved = wishlistIds.includes(product.id)
     const result = saved
@@ -176,8 +187,8 @@ function HomePage() {
         <div className="reference-promises"><span>♧ <small>Made by hand</small></span><span>❀ <small>Custom-friendly</small></span></div>
       </div>
       <div className="reference-hero-visual">
-        <Link className="reference-hero-image" to={heroProduct ? `/products/${heroProduct.id}` : '/collections/all'} aria-label={heroProduct ? `View ${heroProduct.name}` : 'Explore handmade jewellery'}><img src={heroProduct?.image_path ? productImage(heroProduct.image_path) : '/images/glovia-handmade-model.jpg'} alt={heroProduct?.name || 'Woman wearing statement handmade jewellery'} /></Link>
-        <div className="hero-caption"><span>For your next lovely<br />thing</span><p>Personalised details, gift-ready wrapping, and a little joy in every parcel.</p></div>
+        <Link className="reference-hero-image" to={heroProduct ? `/products/${heroProduct.id}` : '/collections/all'} aria-label={heroProduct ? `View ${displayProductName(heroProduct.name)}` : 'Explore handmade jewellery'}><img src={heroProduct?.image_path ? productImage(heroProduct.image_path) : '/images/glovia-handmade-model.jpg'} alt={heroProduct ? displayProductName(heroProduct.name) : 'Woman wearing statement handmade jewellery'} /></Link>
+        <div className="hero-caption"><span>For your next lovely<br />thing</span><p>Personal details and thoughtful handmade design for the moments that matter.</p></div>
       </div>
     </section>
     {!supabase && <SetupNotice />}
@@ -199,15 +210,22 @@ function HomePage() {
       {!loading && products.length > 0 && <Link className="pill-button light-button all-pieces-link" to="/collections/all">View all pieces <span>→</span></Link>}
     </section>
     <section className="story-section content-width" id="our-story">
-      <article className="story-card story-card-slow"><span>✧</span><h3>Made slowly</h3><p>A tactile, thoughtful process from first sketch to final finishing touch.</p></article>
-      <article className="story-card story-card-personal"><span>❀</span><h3>Made personal</h3><p>Tell us the colours, mood, and moment. We love making a piece feel like yours.</p></article>
-      <article className="story-card story-card-gift"><span>♧</span><h3>Made to gift</h3><p>Return gifts and festive treasures wrapped with the warmth of a personal note.</p></article>
+      <div className="story-intro"><span className="eyebrow">OUR STORY</span><h2>Glovia Jewellers</h2><p>Handmade jewellery, shaped with care and thoughtful detail for everyday expression and special moments.</p></div>
+      <article className="story-card story-card-slow"><span>✧</span><h3>Thoughtfully made</h3><p>Careful attention to texture, colour, and finishing details.</p></article>
+      <article className="story-card story-card-personal"><span>❀</span><h3>Made personal</h3><p>Jewellery that lets you express your colours, mood, and moment.</p></article>
+      <article className="story-card story-card-gift"><span>♧</span><h3>Made to celebrate</h3><p>Pieces for everyday expression, thoughtful gifting, and special occasions.</p></article>
     </section>
     <section className="custom-order content-width">
       <span className="eyebrow">A LITTLE SOMETHING JUST FOR YOU</span>
       <h2>Have something special in mind?</h2>
-      <p>Tell us your colours, occasion and budget. We’ll make it by hand.</p>
-      <a href="https://wa.me/?text=Hi%20Glowvibe%2C%20I%27d%20like%20to%20start%20a%20custom%20jewellery%20order." target="_blank" rel="noreferrer">Start a custom order <span>→</span></a>
+      <p>Tell us your colours, occasion, and budget for a personalised jewellery idea.</p>
+      {customOrderUrl && <a href={customOrderUrl} target="_blank" rel="noopener noreferrer">Start a custom order <span>→</span></a>}
+    </section>
+    <section className="contact-section content-width" id="contact">
+      <span className="eyebrow">GET IN TOUCH</span>
+      <h2>Connect with Glovia Jewellers</h2>
+      <p>Use the contact links below to reach or follow Glovia Jewellers.</p>
+      <div className="contact-links">{customOrderUrl && <a href={customOrderUrl} target="_blank" rel="noopener noreferrer">WhatsApp</a>}<a href="https://www.instagram.com/glovia_jewellers/" target="_blank" rel="noopener noreferrer">Instagram</a><a href="https://www.youtube.com/@Glovia_jewellers" target="_blank" rel="noopener noreferrer">YouTube</a></div>
     </section>
   </main>
 }
@@ -216,6 +234,7 @@ function CollectionPage() {
   const { slug = 'all' } = useParams()
   const { session } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
   const { add } = useCart()
   const [category, setCategory] = useState<Category | null>(null)
   const [categories, setCategories] = useState<Category[]>([])
@@ -274,7 +293,7 @@ function CollectionPage() {
   }, [session])
 
   const toggleWishlist = async (product: Product) => {
-    if (!session) { navigate('/login'); return }
+    if (!session) { navigate('/login', { state: { from: location, message: 'Please sign in to use your wishlist.' } }); return }
     if (!supabase) return
     const saved = wishlistIds.includes(product.id)
     const result = saved
@@ -284,12 +303,12 @@ function CollectionPage() {
     else setWishlistIds(current => saved ? current.filter(id => id !== product.id) : [...current, product.id])
   }
 
-  const displayCategory = category || defaultCategories.find(item => item.slug === slug) || null
+  const displayCategory = category || (!loading ? defaultCategories.find(item => item.slug === slug) || null : null)
   const categoryOptions = categories.length ? categories : defaultCategories
   return <main className="content-width page-space collection-page">
-    <Link className="back-to-shop" to="/">← Back to Glowvibe</Link>
-    <div className="page-heading"><span className="eyebrow">{displayCategory ? 'THE GLOWVIBE COLLECTION' : 'SHOP ALL JEWELLERY'}</span><h1>{displayCategory?.name || (slug === 'all' ? 'All pieces' : 'Collection')}</h1><p>{displayCategory ? `Explore our ${displayCategory.name.toLowerCase()} pieces, selected with care.` : 'Every little treasure, together in one place.'}</p></div>
-    <div className="collection-page-nav"><Link to="/collections/all">All pieces</Link>{categoryOptions.map(item => <Link key={item.id} to={`/collections/${item.slug}`}>{item.name}</Link>)}</div>
+    <Link className="back-to-shop" to="/">← Back to Glovia Jewellers</Link>
+    <div className="page-heading"><span className="eyebrow">{loading ? 'GLOVIA JEWELLERS' : displayCategory ? 'GLOVIA JEWELLERS COLLECTION' : 'SHOP ALL JEWELLERY'}</span><h1>{loading && slug !== 'all' ? 'Loading collection…' : displayCategory?.name || (slug === 'all' ? 'All pieces' : 'Collection')}</h1><p>{displayCategory && !loading ? `Explore our ${displayCategory.name.toLowerCase()} pieces, selected with care.` : slug === 'all' ? 'Every little treasure, together in one place.' : ''}</p></div>
+    {!loading && <div className="collection-page-nav"><Link to="/collections/all">All pieces</Link>{categoryOptions.map(item => <Link key={item.id} to={`/collections/${item.slug}`}>{item.name}</Link>)}</div>}
     {error && <div className="catalog-alert"><strong>{error.includes('permission denied') ? 'The collection is not connected yet.' : error}</strong>{error.includes('permission denied') && <details><summary>Connection details</summary><span>{error}</span></details>}</div>}
     {loading ? <p className="soft-copy">Finding your pieces…</p> : products.length
       ? <div className="jewel-grid">{products.map((product, index) => <JewelCard key={product.id} product={product} index={index} isWishlisted={wishlistIds.includes(product.id)} onWishlist={() => void toggleWishlist(product)} onAdd={() => add(product)} />)}</div>
@@ -301,11 +320,11 @@ function JewelCard({ product, index, isWishlisted, onWishlist, onAdd }: { produc
   const src = productImage(product.image_path)
   return <article className="jewel-card">
     <div className={`jewel-photo photo-tone-${index % 4}`}>
-      {src ? <img src={src} alt={product.name} /> : <div className="jewel-placeholder">✧</div>}
+      {src ? <img src={src} alt={displayProductName(product.name)} /> : <div className="jewel-placeholder">✧</div>}
       <button className={isWishlisted ? 'heart-button saved' : 'heart-button'} onClick={onWishlist} aria-label={isWishlisted ? 'Remove from wishlist' : 'Add to wishlist'}>{isWishlisted ? '♥' : '♡'}</button>
       <Link className="quick-view" to={`/products/${product.id}`}>View details ↗</Link>
     </div>
-    <div className="jewel-meta"><span>{product.categories?.name || 'HANDMADE JEWELLERY'}</span><Link to={`/products/${product.id}`}><h3>{product.name}</h3></Link><div><strong>{money(Number(product.price))}</strong><button onClick={onAdd}>Add to bag +</button></div></div>
+    <div className="jewel-meta"><span>{product.categories?.name || 'HANDMADE JEWELLERY'}</span><Link to={`/products/${product.id}`}><h3>{displayProductName(product.name)}</h3></Link><div><strong>{money(Number(product.price))}</strong><button onClick={onAdd}>Add to bag +</button></div></div>
   </article>
 }
 
@@ -337,6 +356,7 @@ function ProductDetails() {
   const { id } = useParams()
   const { session } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
   const { add } = useCart()
   const { saved, error: wishError, toggle } = useWishlistForProduct(id)
   const [product, setProduct] = useState<Product | null>(null)
@@ -357,20 +377,23 @@ function ProductDetails() {
   if (!product) return <main className="content-width page-space"><h1>We couldn't find that piece.</h1><Link to="/">Back to collection</Link></main>
 
   const save = async () => {
-    if (!session) { navigate('/login'); return }
+    if (!session) { navigate('/login', { state: { from: location, message: 'Please sign in to use your wishlist.' } }); return }
     await toggle()
   }
+  const productWhatsAppUrl = whatsappHref(`Hi Glovia Jewellers, I am interested in ${product.name}.`)
   return <main className="product-detail content-width">
     <Link className="back-to-shop" to="/">← Back to collection</Link>
     <div className="detail-columns">
-      <div className="detail-image">{product.image_path ? <img src={productImage(product.image_path)} alt={product.name} /> : <div className="jewel-placeholder">✧</div>}</div>
-      <div className="detail-description"><span className="eyebrow">{product.categories?.name || 'GLOWVIBE ORIGINAL'}</span><h1>{product.name}</h1><strong className="detail-amount">{money(Number(product.price))}</strong><p>{product.description || 'A handmade piece to bring a little glow to your day.'}</p>{wishError && <p className="inline-error">{wishError}</p>}<div className="detail-actions"><button className="pill-button dark-button" onClick={() => add(product)}>Add to bag <span>＋</span></button><button className="pill-button light-button" onClick={() => void save()}>{saved ? '♥ Saved to wishlist' : '♡ Add to wishlist'}</button></div><p className="made-note">✦ Handmade with care · UPI payment at checkout</p></div>
+      <div className="detail-image">{product.image_path ? <img src={productImage(product.image_path)} alt={displayProductName(product.name)} /> : <div className="jewel-placeholder">✧</div>}</div>
+      <div className="detail-description"><span className="eyebrow">{product.categories?.name || 'GLOVIA ORIGINAL'}</span><h1>{displayProductName(product.name)}</h1><strong className="detail-amount">{money(Number(product.price))}</strong><p>{product.description || 'A handmade piece to bring a little glow to your day.'}</p>{wishError && <p className="inline-error">{wishError}</p>}<div className="detail-actions"><button className="pill-button dark-button" onClick={() => add(product)}>Add to bag <span>＋</span></button><button className="pill-button light-button" onClick={() => void save()}>{saved ? '♥ Saved to wishlist' : '♡ Add to wishlist'}</button>{productWhatsAppUrl && <a className="pill-button light-button" href={productWhatsAppUrl} target="_blank" rel="noopener noreferrer">Ask on WhatsApp</a>}</div><p className="made-note">✦ Handmade with care · UPI payment at checkout</p></div>
     </div>
   </main>
 }
 
 function AuthPage({ mode }: { mode: 'login' | 'register' }) {
-  return <main className="login-layout"><div className="login-art"><span>GLOWVIBE</span><strong>Wear the<br />feeling.</strong><i>✧</i></div><div className="login-card"><span className="eyebrow">YOUR GLOWVIBE ACCOUNT</span><h1>{mode === 'login' ? 'Welcome back' : 'Join the glow'}</h1><p>{mode === 'login' ? 'Sign in to see your wishlist and orders.' : 'Create an account to save favourites and place orders.'}</p><AuthForm mode={mode} /><Link className="auth-switch" to={mode === 'login' ? '/register' : '/login'}>{mode === 'login' ? 'New to Glowvibe? Create an account' : 'Already have an account? Sign in'}</Link></div></main>
+  const location = useLocation()
+  const signInMessage = (location.state as { message?: string } | null)?.message
+  return <main className="login-layout"><div className="login-art"><span>GLOVIA JEWELLERS</span><strong>Wear the<br />feeling.</strong><i>✧</i></div><div className="login-card"><span className="eyebrow">YOUR GLOVIA ACCOUNT</span><h1>{mode === 'login' ? 'Welcome back' : 'Join the glow'}</h1><p>{mode === 'login' ? 'Sign in to see your wishlist and orders.' : 'Create an account to save favourites and place orders.'}</p>{signInMessage && <p className="signin-notice">{signInMessage}</p>}<AuthForm mode={mode} /><Link className="auth-switch" to={mode === 'login' ? '/register' : '/login'} state={location.state}>{mode === 'login' ? 'New to Glovia? Create an account' : 'Already have an account? Sign in'}</Link></div></main>
 }
 
 function authErrorMessage(message: string) {
@@ -396,14 +419,18 @@ function AuthForm({ mode, adminOnly = false }: { mode: 'login' | 'register'; adm
     if (mode === 'register') {
       const { data, error: signupError } = await supabase.auth.signUp({ email, password, options: { data: { full_name: name } } })
       if (signupError) setError(authErrorMessage(signupError.message))
-      else if (!data.session) setMessage('Account created. Confirm your email, then sign in.')
-      else setMessage('Your Glowvibe account is ready.')
+      else if (!data.session) setMessage('Account created. You can now sign in.')
+      else {
+        setMessage('Your Glovia Jewellers account is ready.')
+        const returnTo = (location.state as { from?: { pathname?: string; search?: string; hash?: string } } | null)?.from
+        if (!adminOnly) navigate(returnTo ? `${returnTo.pathname || '/'}${returnTo.search || ''}${returnTo.hash || ''}` : '/')
+      }
     } else {
       const { error: signinError } = await supabase.auth.signInWithPassword({ email, password })
       if (signinError) setError(authErrorMessage(signinError.message))
       else {
-        const returnTo = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname
-        navigate(adminOnly ? '/admin' : returnTo || '/')
+        const returnTo = (location.state as { from?: { pathname?: string; search?: string; hash?: string } } | null)?.from
+        navigate(adminOnly ? '/admin' : returnTo ? `${returnTo.pathname || '/'}${returnTo.search || ''}${returnTo.hash || ''}` : '/')
       }
     }
     setBusy(false)
@@ -418,12 +445,12 @@ function AuthForm({ mode, adminOnly = false }: { mode: 'login' | 'register'; adm
   </form>
 }
 
-function RequireSession({ children }: { children: ReactNode }) {
+function RequireSession({ children, message }: { children: ReactNode; message: string }) {
   const { session, loading } = useAuth()
   const location = useLocation()
   if (!supabase) return <main className="content-width page-space"><SetupNotice /></main>
   if (loading) return <main className="content-width page-space"><p className="soft-copy">Checking your account…</p></main>
-  if (!session) return <Navigate to="/login" replace state={{ from: location }} />
+  if (!session) return <Navigate to="/login" replace state={{ from: location, message }} />
   return <>{children}</>
 }
 
@@ -458,7 +485,7 @@ function WishlistPage() {
 
 function CartPage() {
   const { items, total, setQuantity, remove } = useCart()
-  return <main className="content-width page-space"><div className="page-heading"><span className="eyebrow">YOUR LITTLE FINDS</span><h1>Shopping bag</h1></div>{items.length ? <div className="cart-layout"><div className="cart-list">{items.map(item => <article className="cart-item" key={item.product.id}><div className="cart-thumb">{item.product.image_path ? <img src={productImage(item.product.image_path)} alt="" /> : '✧'}</div><div className="cart-item-info"><Link to={`/products/${item.product.id}`}><strong>{item.product.name}</strong></Link><span>{money(Number(item.product.price))}</span><div className="quantity-control"><button onClick={() => setQuantity(item.product.id, item.quantity - 1)} aria-label="Decrease quantity">−</button><span>{item.quantity}</span><button onClick={() => setQuantity(item.product.id, item.quantity + 1)} aria-label="Increase quantity">＋</button><button className="remove-line" onClick={() => remove(item.product.id)}>Remove</button></div></div><strong className="line-total">{money(Number(item.product.price) * item.quantity)}</strong></article>)}</div><aside className="cart-summary"><span>ORDER SUMMARY</span><div><span>Subtotal</span><strong>{money(total)}</strong></div><p>Shipping details are collected at checkout.</p><Link className="pill-button dark-button" to="/checkout">Continue to checkout <span>→</span></Link></aside></div> : <div className="collection-empty"><span>♡</span><h3>Your bag is taking a little break.</h3><Link className="pill-button dark-button" to="/">Explore the collection</Link></div>}</main>
+  return <main className="content-width page-space"><div className="page-heading"><span className="eyebrow">YOUR LITTLE FINDS</span><h1>Shopping bag</h1></div>{items.length ? <div className="cart-layout"><div className="cart-list">{items.map(item => <article className="cart-item" key={item.product.id}><div className="cart-thumb">{item.product.image_path ? <img src={productImage(item.product.image_path)} alt="" /> : '✧'}</div><div className="cart-item-info"><Link to={`/products/${item.product.id}`}><strong>{displayProductName(item.product.name)}</strong></Link><span>{money(Number(item.product.price))}</span><div className="quantity-control"><button onClick={() => setQuantity(item.product.id, item.quantity - 1)} aria-label="Decrease quantity">−</button><span>{item.quantity}</span><button onClick={() => setQuantity(item.product.id, item.quantity + 1)} aria-label="Increase quantity">＋</button><button className="remove-line" onClick={() => remove(item.product.id)}>Remove</button></div></div><strong className="line-total">{money(Number(item.product.price) * item.quantity)}</strong></article>)}</div><aside className="cart-summary"><span>ORDER SUMMARY</span><div><span>Subtotal</span><strong>{money(total)}</strong></div><p>Shipping details are collected at checkout.</p><Link className="pill-button dark-button" to="/checkout">Continue to checkout <span>→</span></Link></aside></div> : <div className="collection-empty"><span>♡</span><h3>Your bag is taking a little break.</h3><Link className="pill-button dark-button" to="/">Explore the collection</Link></div>}</main>
 }
 
 function CheckoutPage() {
@@ -488,7 +515,7 @@ function CheckoutPage() {
   }
 
   if (!items.length) return <main className="content-width page-space"><div className="collection-empty"><h3>Your bag is empty.</h3><Link to="/">Continue shopping</Link></div></main>
-  return <main className="content-width page-space"><div className="page-heading"><span className="eyebrow">ALMOST YOURS</span><h1>Delivery details</h1><p>We’ll reserve your pieces while you complete UPI payment.</p></div><div className="checkout-layout"><form className="form-stack checkout-form" onSubmit={submit}><label>Full name<input value={name} onChange={event => setName(event.target.value)} autoComplete="name" required minLength={2} /></label><label>Phone number<input type="tel" value={phone} onChange={event => setPhone(event.target.value)} autoComplete="tel" required minLength={6} /></label><label>Full delivery address<textarea value={address} onChange={event => setAddress(event.target.value)} rows={4} required minLength={8} /></label>{error && <p className="inline-error">{error}</p>}<button className="pill-button dark-button" disabled={busy}>{busy ? 'Placing order…' : 'Place order'} <span>→</span></button></form><aside className="cart-summary"><span>ORDER SUMMARY</span>{items.map(item => <div key={item.product.id}><span>{item.product.name} × {item.quantity}</span><strong>{money(Number(item.product.price) * item.quantity)}</strong></div>)}<div className="summary-total"><span>Total</span><strong>{money(total)}</strong></div><p>Pay securely using your UPI app after placing your order.</p></aside></div></main>
+  return <main className="content-width page-space"><div className="page-heading"><span className="eyebrow">ALMOST YOURS</span><h1>Delivery details</h1><p>We’ll reserve your pieces while you complete UPI payment.</p></div><div className="checkout-layout"><form className="form-stack checkout-form" onSubmit={submit}><label>Full name<input value={name} onChange={event => setName(event.target.value)} autoComplete="name" required minLength={2} /></label><label>Phone number<input type="tel" value={phone} onChange={event => setPhone(event.target.value)} autoComplete="tel" required minLength={6} /></label><label>Full delivery address<textarea value={address} onChange={event => setAddress(event.target.value)} rows={4} required minLength={8} /></label>{error && <p className="inline-error">{error}</p>}<button className="pill-button dark-button" disabled={busy}>{busy ? 'Placing order…' : 'Place order'} <span>→</span></button></form><aside className="cart-summary"><span>ORDER SUMMARY</span>{items.map(item => <div key={item.product.id}><span>{displayProductName(item.product.name)} × {item.quantity}</span><strong>{money(Number(item.product.price) * item.quantity)}</strong></div>)}<div className="summary-total"><span>Total</span><strong>{money(total)}</strong></div><p>Pay securely using your UPI app after placing your order.</p></aside></div></main>
 }
 
 function OrdersPage() {
@@ -521,11 +548,11 @@ function OrdersPage() {
     setBusyId('')
   }
 
-  return <main className="content-width page-space"><div className="page-heading"><span className="eyebrow">YOUR GLOWVIBE JOURNEY</span><h1>My orders</h1><p>Order updates and payment details live here.</p></div>{error && <p className="inline-error">{error}</p>}{orders.length ? <div className="orders-list">{orders.map(order => <article className={`order-card ${newOrderId === order.id ? 'new-order' : ''}`} key={order.id}><div className="order-top"><div><span className="eyebrow">ORDER {order.id.slice(0, 8).toUpperCase()}</span><h2>{new Date(order.created_at).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</h2></div><div className="order-status"><span>{order.status.replace(/_/g, ' ')}</span><small>Payment: {order.payment_status}</small></div></div><div className="order-items">{order.order_items?.map(item => <div key={item.id}><span>{item.product_name} × {item.quantity}</span><strong>{money(Number(item.unit_price) * item.quantity)}</strong></div>)}</div><div className="order-total"><span>Total</span><strong>{money(Number(order.total))}</strong></div>{order.status === 'pending_payment' && order.payment_status === 'pending' && <div className="upi-payment"><div><h3>Pay by UPI</h3><p>Scan the QR code or open your UPI app. Then share the transaction reference below. We’ll confirm it after checking the payment.</p>{upiId ? <><div className="qr-box"><QRCodeSVG value={paymentLink(order)} size={172} level="M" includeMargin /></div><a className="pill-button dark-button upi-open" href={paymentLink(order)}>Open UPI app ↗</a><small>Pay to {upiId}</small></> : <p className="inline-error">Add your UPI ID as <code>VITE_UPI_ID</code> in .env and restart the app to enable payment.</p>}</div><form className="reference-form" onSubmit={event => { event.preventDefault(); void submitReference(order) }}><label>UPI transaction reference / UTR<input value={references[order.id] || ''} onChange={event => setReferences(current => ({ ...current, [order.id]: event.target.value }))} placeholder="Enter UTR after paying" minLength={6} required /></label><button className="pill-button light-button" disabled={busyId === order.id}>{busyId === order.id ? 'Sending…' : 'I’ve paid — send reference'}</button>{order.payment_reference && <small>Reference sent: {order.payment_reference} · Awaiting admin verification</small>}</form></div>}{order.payment_status === 'paid' && <p className="success-message">Payment verified. Thank you for shopping with Glowvibe!</p>}</article>)}</div> : <div className="collection-empty"><span>✧</span><h3>No orders just yet.</h3><Link className="pill-button dark-button" to="/">Find your first treasure</Link></div>}</main>
+  return <main className="content-width page-space"><div className="page-heading"><span className="eyebrow">YOUR GLOVIA JOURNEY</span><h1>My orders</h1><p>Order updates and payment details live here.</p></div>{error && <p className="inline-error">{error}</p>}{orders.length ? <div className="orders-list">{orders.map(order => <article className={`order-card ${newOrderId === order.id ? 'new-order' : ''}`} key={order.id}><div className="order-top"><div><span className="eyebrow">ORDER {order.id.slice(0, 8).toUpperCase()}</span><h2>{new Date(order.created_at).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</h2></div><div className="order-status"><span>{order.status.replace(/_/g, ' ')}</span><small>Payment: {order.payment_status}</small></div></div><div className="order-items">{order.order_items?.map(item => <div key={item.id}><span>{displayProductName(item.product_name)} × {item.quantity}</span><strong>{money(Number(item.unit_price) * item.quantity)}</strong></div>)}</div><div className="order-total"><span>Total</span><strong>{money(Number(order.total))}</strong></div>{order.status === 'pending_payment' && order.payment_status === 'pending' && <div className="upi-payment"><div><h3>Pay by UPI</h3><p>Scan the QR code or open your UPI app. Then share the transaction reference below. We’ll confirm it after checking the payment.</p>{upiId ? <><div className="qr-box"><QRCodeSVG value={paymentLink(order)} size={172} level="M" includeMargin /></div><a className="pill-button dark-button upi-open" href={paymentLink(order)}>Open UPI app ↗</a><small>Pay to {upiId}</small></> : <p className="inline-error">Add your UPI ID as <code>VITE_UPI_ID</code> in .env and restart the app to enable payment.</p>}</div><form className="reference-form" onSubmit={event => { event.preventDefault(); void submitReference(order) }}><label>UPI transaction reference / UTR<input value={references[order.id] || ''} onChange={event => setReferences(current => ({ ...current, [order.id]: event.target.value }))} placeholder="Enter UTR after paying" minLength={6} required /></label><button className="pill-button light-button" disabled={busyId === order.id}>{busyId === order.id ? 'Sending…' : 'I’ve paid — send reference'}</button>{order.payment_reference && <small>Reference sent: {order.payment_reference} · Awaiting admin verification</small>}</form></div>}{order.payment_status === 'paid' && <p className="success-message">Payment verified. Thank you for shopping with Glovia Jewellers!</p>}</article>)}</div> : <div className="collection-empty"><span>✧</span><h3>No orders just yet.</h3><Link className="pill-button dark-button" to="/">Find your first treasure</Link></div>}</main>
 }
 
 function AdminLoginPage() {
-  return <main className="login-layout"><div className="login-art"><span>GLOWVIBE STUDIO</span><strong>Your shop,<br />beautifully managed.</strong><i>✧</i></div><div className="login-card"><span className="eyebrow">PRIVATE ADMIN ACCESS</span><h1>Welcome, owner</h1><p>Sign in with your admin account to manage the shop.</p><AuthForm mode="login" adminOnly /></div></main>
+  return <main className="login-layout"><div className="login-art"><span>GLOVIA JEWELLERS STUDIO</span><strong>Your shop,<br />beautifully managed.</strong><i>✧</i></div><div className="login-card"><span className="eyebrow">PRIVATE ADMIN ACCESS</span><h1>Welcome, owner</h1><p>Sign in with your admin account to manage the shop.</p><AuthForm mode="login" adminOnly /></div></main>
 }
 
 function RequireAdmin({ children }: { children: ReactNode }) {
@@ -614,16 +641,16 @@ function AdminPage() {
   }
 
   return <main className="admin-shell">
-    <aside className="admin-rail"><Link className="shop-brand" to="/">glowvibe<span>✦</span><small>STUDIO</small></Link><span className="rail-caption">SHOP MANAGEMENT</span><button className={tab === 'products' ? 'current' : ''} onClick={() => setTab('products')}>◇ Products</button><button className={tab === 'orders' ? 'current' : ''} onClick={() => setTab('orders')}>▤ Orders <b>{orders.filter(order => order.payment_status === 'pending').length}</b></button><button className={tab === 'categories' ? 'current' : ''} onClick={() => setTab('categories')}>✧ Collections</button><button className={tab === 'customers' ? 'current' : ''} onClick={() => setTab('customers')}>♡ Customers</button><div className="rail-bottom"><span>{profile?.full_name || profile?.email}</span><button onClick={() => void signOut()}>Sign out</button><Link to="/">← Back to shop</Link></div></aside>
+    <aside className="admin-rail"><Link className="shop-brand" to="/">glovia<span>✦</span><small>STUDIO</small></Link><span className="rail-caption">SHOP MANAGEMENT</span><button className={tab === 'products' ? 'current' : ''} onClick={() => setTab('products')}>◇ Products</button><button className={tab === 'orders' ? 'current' : ''} onClick={() => setTab('orders')}>▤ Orders <b>{orders.filter(order => order.payment_status === 'pending').length}</b></button><button className={tab === 'categories' ? 'current' : ''} onClick={() => setTab('categories')}>✧ Collections</button><button className={tab === 'customers' ? 'current' : ''} onClick={() => setTab('customers')}>♡ Customers</button><div className="rail-bottom"><span>{profile?.full_name || profile?.email}</span><button onClick={() => void signOut()}>Sign out</button><Link to="/">← Back to shop</Link></div></aside>
     <section className="admin-workspace">
-      <div className="admin-title-row"><div><span className="eyebrow">GLOWVIBE JEWELLERS · ADMIN</span><h1>{tab === 'products' ? 'Your products' : tab === 'orders' ? 'Orders & payments' : tab === 'categories' ? 'Collections' : 'Customer accounts'}</h1></div>{tab === 'products' && <button className="pill-button dark-button" onClick={() => { setEditing(null); setShowEditor(true) }}>＋ Add product</button>}</div>
+      <div className="admin-title-row"><div><span className="eyebrow">GLOVIA JEWELLERS · ADMIN</span><h1>{tab === 'products' ? 'Your products' : tab === 'orders' ? 'Orders & payments' : tab === 'categories' ? 'Collections' : 'Customer accounts'}</h1></div>{tab === 'products' && <button className="pill-button dark-button" onClick={() => { setEditing(null); setShowEditor(true) }}>＋ Add product</button>}</div>
       {error && <p className="admin-error">{error}<button onClick={() => setError('')}>×</button></p>}
       {notice && <p className="admin-notice">{notice}<button onClick={() => setNotice('')}>×</button></p>}
       <div className="admin-stats"><div><span>Products</span><strong>{products.length}</strong></div><div><span>Units in stock</span><strong>{totalStock}</strong></div><div><span>Orders</span><strong>{orders.length}</strong></div><div><span>Customers</span><strong>{customers.filter(customer => customer.role === 'customer').length}</strong></div></div>
-      {tab === 'products' && <section className="admin-card"><div className="admin-card-heading"><div><h2>Shop inventory</h2><p>Product changes save straight to Supabase.</p></div></div>{loading ? <p className="soft-copy">Loading inventory…</p> : products.length ? <div className="admin-product-list"><div className="admin-table-head"><span>PRODUCT</span><span>COLLECTION</span><span>PRICE</span><span>STOCK</span><span>STATUS</span><span>ACTIONS</span></div>{products.map(product => <div className="admin-product-row" key={product.id}><div className="admin-product-name">{product.image_path ? <img src={productImage(product.image_path)} alt="" /> : <div className="tiny-jewel">✧</div>}<strong>{product.name}</strong></div><span>{product.categories?.name || 'Uncategorised'}</span><span>{money(Number(product.price))}</span><strong>{stock[product.id] ?? '—'}</strong><span className={product.is_available ? 'state-live' : 'state-hidden'}>{product.is_available ? 'Live' : 'Hidden'}</span><div className="admin-actions"><button onClick={() => { setEditing(product); setShowEditor(true) }}>Edit</button><button className="danger-text" onClick={() => void deleteProduct(product)}>Remove</button></div></div>)}</div> : <div className="admin-empty"><p>No products added yet.</p><button className="pill-button dark-button" onClick={() => setShowEditor(true)}>Add your first product</button></div>}</section>}
+      {tab === 'products' && <section className="admin-card"><div className="admin-card-heading"><div><h2>Shop inventory</h2><p>Product changes save straight to Supabase.</p></div></div>{loading ? <p className="soft-copy">Loading inventory…</p> : products.length ? <div className="admin-product-list"><div className="admin-table-head"><span>PRODUCT</span><span>COLLECTION</span><span>PRICE</span><span>STOCK</span><span>STATUS</span><span>ACTIONS</span></div>{products.map(product => <div className="admin-product-row" key={product.id}><div className="admin-product-name">{product.image_path ? <img src={productImage(product.image_path)} alt="" /> : <div className="tiny-jewel">✧</div>}<strong>{displayProductName(product.name)}</strong></div><span>{product.categories?.name || 'Uncategorised'}</span><span>{money(Number(product.price))}</span><strong>{stock[product.id] ?? '—'}</strong><span className={product.is_available ? 'state-live' : 'state-hidden'}>{product.is_available ? 'Live' : 'Hidden'}</span><div className="admin-actions"><button onClick={() => { setEditing(product); setShowEditor(true) }}>Edit</button><button className="danger-text" onClick={() => void deleteProduct(product)}>Remove</button></div></div>)}</div> : <div className="admin-empty"><p>No products added yet.</p><button className="pill-button dark-button" onClick={() => setShowEditor(true)}>Add your first product</button></div>}</section>}
       {tab === 'orders' && <section className="admin-card"><div className="admin-card-heading"><div><h2>Order management</h2><p>Check UPI references against your bank or UPI app before marking paid.</p></div></div>{loading ? <p className="soft-copy">Loading orders…</p> : orders.length ? <div className="admin-orders">{orders.map(order => <article className="admin-order" key={order.id}><div className="admin-order-top"><div><strong>#{order.id.slice(0, 8).toUpperCase()}</strong><small>{new Date(order.created_at).toLocaleString('en-IN')}</small><small>{order.shipping_name} · {order.phone}</small><small>{order.shipping_address}</small></div><div className="order-money"><strong>{money(Number(order.total))}</strong><span>{order.payment_status} · {order.status.replace(/_/g, ' ')}</span></div></div><div className="admin-order-items">{order.order_items?.map(item => <span key={item.id}>{item.product_name} × {item.quantity}</span>)}</div><p className="reference-display">UPI reference: <strong>{order.payment_reference || 'Not submitted yet'}</strong></p><div className="admin-order-controls">{order.payment_status !== 'paid' && <button className="pill-button dark-button" onClick={() => void updateOrder(order, { payment_status: 'paid', status: 'confirmed' })}>Verify & mark paid</button>}<label>Order status<select value={order.status} onChange={event => void updateOrder(order, { status: event.target.value })}><option value="pending_payment">Pending payment</option><option value="confirmed">Confirmed</option><option value="processing">Processing</option><option value="shipped">Shipped</option><option value="delivered">Delivered</option><option value="cancelled">Cancelled / release stock</option></select></label></div></article>)}</div> : <div className="admin-empty"><p>No orders to manage yet.</p></div>}</section>}
-      {tab === 'categories' && <section className="admin-card"><div className="admin-card-heading"><div><h2>Jewellery collections</h2><p>Pearl, Kundan, Resin, and more.</p></div></div><form className="category-create" onSubmit={addCategory}><input value={categoryName} onChange={event => setCategoryName(event.target.value)} placeholder="New collection name" required /><button className="pill-button dark-button">Add collection</button></form>{categories.map(category => <div className="admin-category-row" key={category.id}><strong>{category.name}</strong><button className="danger-text" onClick={() => void deleteCategory(category)}>Remove</button></div>)}</section>}
-      {tab === 'customers' && <section className="admin-card"><div className="admin-card-heading"><div><h2>Customer accounts</h2><p>Login accounts are securely maintained by Supabase Auth.</p></div></div>{loading ? <p className="soft-copy">Loading accounts…</p> : customers.map(customer => <div className="admin-customer" key={customer.id}><div className="customer-initial">{(customer.full_name || 'G').slice(0, 1).toUpperCase()}</div><div><strong>{customer.full_name || 'Glowvibe customer'}</strong><small>{customer.email}</small></div><span>{customer.role}</span></div>)}</section>}
+      {tab === 'categories' && <section className="admin-card"><div className="admin-card-heading"><div><h2>Jewellery collections</h2><p>Silk Thread Bangles, Pearl Ornaments, Cloth, Resin, and Customised Jewellery.</p></div></div><form className="category-create" onSubmit={addCategory}><input value={categoryName} onChange={event => setCategoryName(event.target.value)} placeholder="New collection name" required /><button className="pill-button dark-button">Add collection</button></form>{categories.map(category => <div className="admin-category-row" key={category.id}><strong>{category.name}</strong><button className="danger-text" onClick={() => void deleteCategory(category)}>Remove</button></div>)}</section>}
+      {tab === 'customers' && <section className="admin-card"><div className="admin-card-heading"><div><h2>Customer accounts</h2><p>Login accounts are securely maintained by Supabase Auth.</p></div></div>{loading ? <p className="soft-copy">Loading accounts…</p> : customers.map(customer => <div className="admin-customer" key={customer.id}><div className="customer-initial">{(customer.full_name || 'G').slice(0, 1).toUpperCase()}</div><div><strong>{customer.full_name || 'Glovia customer'}</strong><small>{customer.email}</small></div><span>{customer.role}</span></div>)}</section>}
     </section>
     {showEditor && <ProductEditor product={editing} stockQuantity={editing ? stock[editing.id] ?? 0 : 0} categories={categories} onClose={() => setShowEditor(false)} onSaved={warning => { setShowEditor(false); setNotice(warning || (editing ? 'Product changes saved.' : 'Product added to the shop.')); void load() }} />}
   </main>
@@ -681,7 +708,7 @@ function ProductEditor({ product, stockQuantity, categories, onClose, onSaved }:
     onSaved(warning || undefined)
   }
 
-  return <div className="modal-overlay" onMouseDown={event => { if (event.target === event.currentTarget && !busy) onClose() }}><section className="product-modal" role="dialog" aria-modal="true" aria-labelledby="product-modal-title"><div className="modal-head"><div><span className="eyebrow">GLOWVIBE COLLECTION</span><h2 id="product-modal-title">{product ? 'Edit piece' : 'Add a piece'}</h2></div><button className="modal-close" onClick={onClose} disabled={busy} aria-label="Close">×</button></div><form className="form-stack" onSubmit={submit}><label>Jewellery name<input value={draft.name} onChange={event => setField('name', event.target.value)} required /></label><div className="form-two"><label>Price (₹)<input type="number" min="0.01" step="0.01" value={draft.price || ''} onChange={event => setField('price', Number(event.target.value))} required /></label><label>Stock quantity<input type="number" min="0" step="1" value={draft.stock_quantity} onChange={event => setField('stock_quantity', Number(event.target.value))} required /></label></div><label>Collection<select value={draft.category_id || ''} onChange={event => setField('category_id', event.target.value || null)}><option value="">Uncategorised</option>{categories.map(category => <option value={category.id} key={category.id}>{category.name}</option>)}</select></label><label>Description<textarea rows={4} value={draft.description} onChange={event => setField('description', event.target.value)} placeholder="Tell customers what makes this piece special." /></label><label className="photo-upload">Product photo<input type="file" accept="image/jpeg,image/png,image/webp" onChange={event => { const selected = event.target.files?.[0] || null; if (selected && selected.size > 5 * 1024 * 1024) { setError('Choose an image smaller than 5 MB.'); event.target.value = ''; setFile(null); return } if (selected && !['image/jpeg', 'image/png', 'image/webp'].includes(selected.type)) { setError('Choose a JPG, PNG, or WebP image.'); event.target.value = ''; setFile(null); return } setError(''); setFile(selected) }} /><small>{file?.name || (product?.image_path ? 'Choose a new photo to replace current photo' : 'JPG, PNG, WebP · maximum 5 MB')}</small></label><label className="checkbox-line"><input type="checkbox" checked={draft.is_available} onChange={event => setField('is_available', event.target.checked)} /> Visible in the shop</label>{error && <p className="inline-error">{error}</p>}<div className="modal-actions"><button className="pill-button light-button" type="button" onClick={onClose} disabled={busy}>Cancel</button><button className="pill-button dark-button" disabled={busy}>{busy ? 'Saving…' : product ? 'Save changes' : 'Add product'}</button></div></form></section></div>
+  return <div className="modal-overlay" onMouseDown={event => { if (event.target === event.currentTarget && !busy) onClose() }}><section className="product-modal" role="dialog" aria-modal="true" aria-labelledby="product-modal-title"><div className="modal-head"><div><span className="eyebrow">GLOVIA JEWELLERS COLLECTION</span><h2 id="product-modal-title">{product ? 'Edit piece' : 'Add a piece'}</h2></div><button className="modal-close" onClick={onClose} disabled={busy} aria-label="Close">×</button></div><form className="form-stack" onSubmit={submit}><label>Jewellery name<input value={draft.name} onChange={event => setField('name', event.target.value)} required /></label><div className="form-two"><label>Price (₹)<input type="number" min="0.01" step="0.01" value={draft.price || ''} onChange={event => setField('price', Number(event.target.value))} required /></label><label>Stock quantity<input type="number" min="0" step="1" value={draft.stock_quantity} onChange={event => setField('stock_quantity', Number(event.target.value))} required /></label></div><label>Collection<select value={draft.category_id || ''} onChange={event => setField('category_id', event.target.value || null)}><option value="">Uncategorised</option>{categories.map(category => <option value={category.id} key={category.id}>{category.name}</option>)}</select></label><label>Description<textarea rows={4} value={draft.description} onChange={event => setField('description', event.target.value)} placeholder="Tell customers what makes this piece special." /></label><label className="photo-upload">Product photo<input type="file" accept="image/jpeg,image/png,image/webp" onChange={event => { const selected = event.target.files?.[0] || null; if (selected && selected.size > 5 * 1024 * 1024) { setError('Choose an image smaller than 5 MB.'); event.target.value = ''; setFile(null); return } if (selected && !['image/jpeg', 'image/png', 'image/webp'].includes(selected.type)) { setError('Choose a JPG, PNG, or WebP image.'); event.target.value = ''; setFile(null); return } setError(''); setFile(selected) }} /><small>{file?.name || (product?.image_path ? 'Choose a new photo to replace current photo' : 'JPG, PNG, WebP · maximum 5 MB')}</small></label><label className="checkbox-line"><input type="checkbox" checked={draft.is_available} onChange={event => setField('is_available', event.target.checked)} /> Visible in the shop</label>{error && <p className="inline-error">{error}</p>}<div className="modal-actions"><button className="pill-button light-button" type="button" onClick={onClose} disabled={busy}>Cancel</button><button className="pill-button dark-button" disabled={busy}>{busy ? 'Saving…' : product ? 'Save changes' : 'Add product'}</button></div></form></section></div>
 }
 
 function App() {
