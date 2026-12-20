@@ -332,6 +332,7 @@ function CollectionPage() {
   }
 
   const displayCategory = category || (!loading ? defaultCategories.find(item => normalizeCategorySlug(slug) === item.slug) || null : null)
+  const isCustomisedCollection = normalizeCategorySlug(slug) === 'customised-jewellery'
   return <main className="content-width page-space collection-page">
     <Link className="back-to-shop" to="/">← Back to Glovia Jewellers</Link>
     <div className="page-heading"><span className="eyebrow">{loading ? 'GLOVIA JEWELLERS' : displayCategory ? 'GLOVIA JEWELLERS COLLECTION' : 'SHOP ALL JEWELLERY'}</span><h1>{loading && slug !== 'all' ? 'Loading collection…' : displayCategory?.name || (slug === 'all' ? 'All pieces' : 'Collection')}</h1><p>{displayCategory && !loading ? `Explore our ${displayCategory.name.toLowerCase()} pieces, selected with care.` : slug === 'all' ? 'Every little treasure, together in one place.' : ''}</p></div>
@@ -339,7 +340,7 @@ function CollectionPage() {
     {error && <div className="catalog-alert"><strong>{error.includes('permission denied') ? 'The collection is not connected yet.' : error}</strong>{error.includes('permission denied') && <details><summary>Connection details</summary><span>{error}</span></details>}</div>}
     {loading ? <p className="soft-copy">Finding your pieces…</p> : products.length
       ? <div className="jewel-grid">{products.map((product, index) => <JewelCard key={product.id} product={product} index={index} isWishlisted={wishlistIds.includes(product.id)} onWishlist={() => void toggleWishlist(product)} onAdd={() => add(product)} />)}</div>
-      : !error && <div className="collection-empty"><span>✧</span><h3>New pieces are coming soon.</h3><p>We’re preparing this collection. Please check back soon.</p></div>}
+      : !error && <div className="collection-empty"><span>✧</span><h3>{isCustomisedCollection ? 'Want a customised piece?' : 'New pieces are coming soon.'}</h3><p>{isCustomisedCollection ? 'Share your idea with us in Instagram chat, and we’ll help create something just for you.' : 'We’re preparing this collection. Please check back soon.'}</p>{isCustomisedCollection && <div className="contact-links"><a href="https://ig.me/m/glovia_jewellers" target="_blank" rel="noopener noreferrer">Chat with us on Instagram →</a></div>}</div>}
   </main>
 }
 
